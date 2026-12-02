@@ -4,6 +4,9 @@ Python 3.14.10 以上と pip を使い、GitHub から tabsdk をダウンロー
 `scripts/tabsdk.bat` を起動するまでの手順です。
 コマンドは PowerShell に **1行ずつ入力して Enter キーを押し、処理が終わってから次へ進んでください**。
 
+VS Codeで利用する場合は、[VSIXとPython wheelの導入手順](../../vscode-extension/README.md)に進んでください。配布ページからフロントとバックエンドを別々に取得できます。利用者にNode.jsは不要です。
+以下は、ソースから導入してbatランチャーを使う場合の手順です。
+
 ## 1. Pythonを用意する
 
 [Python公式サイト](https://www.python.org/downloads/windows/)から Python 3.14.10 以上をインストールします。

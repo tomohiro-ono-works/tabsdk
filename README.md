@@ -4,6 +4,11 @@ Tableau の `.twb` / `.twbx` を読み込み、データソース・フィール
 ワークシート・ダッシュボードを参照、編集、保存する Python ライブラリです。
 設定画面の HTML 出力、定義書の Excel 出力、ダッシュボードの生成にも対応します。
 
+## 配布ファイル（VS Code利用者向け）
+
+[GitHub Releases](https://github.com/tomohiro-ono-works/tabsdk/releases/tag/v0.1.8)で、フロントの[VSIX](https://github.com/tomohiro-ono-works/tabsdk/releases/download/v0.1.8/tabsdk-0.1.4.vsix)と、別導入する[Pythonバックエンドのwheel](https://github.com/tomohiro-ono-works/tabsdk/releases/download/v0.1.8/twbpatch-0.1.8-py3-none-any.whl)を配布します。
+利用者にNode.jsは不要です。[導入手順](vscode-extension/README.md)に沿って、それぞれインストールしてください。
+
 ## はじめに
 
 1. Windows で使い始める場合は、[初期セットアップ](docs/setup/windows_setup.md)に沿って環境を用意します。

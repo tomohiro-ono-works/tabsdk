@@ -3,22 +3,26 @@
 Tableauの設定画面をVS Code標準のWebviewに表示します。
 既存の画面・Python APIを使い、設定画面表示、YAML反映、ダッシュボードTWB作成、Excel定義書出力を行います。
 
-## 導入
+## 導入（利用者にNode.jsは不要）
 
-1. Python **3.14.10以上**を用意します。
-2. 別途配布されたtabsdkのPythonプロジェクトを展開し、そのルートで実行します。
+1. Python **3.14.10以上**とVS Codeを用意します。
+2. [GitHub Releasesの配布ページ](https://github.com/tomohiro-ono-works/tabsdk/releases/tag/v0.1.8)から、次の2ファイルをダウンロードし、同じ任意のフォルダーへ保存します。
+
+   - [フロント：tabsdk-0.1.4.vsix](https://github.com/tomohiro-ono-works/tabsdk/releases/download/v0.1.8/tabsdk-0.1.4.vsix)
+   - [Pythonバックエンド：twbpatch-0.1.8-py3-none-any.whl](https://github.com/tomohiro-ono-works/tabsdk/releases/download/v0.1.8/twbpatch-0.1.8-py3-none-any.whl)
+
+3. 保存先フォルダーでPowerShellを開き、次のコマンドを1行ずつ実行します。
 
    ```powershell
    python -m venv .venv
    ./.venv/Scripts/python.exe -m pip install --upgrade "pip==26.3"
-   ./.venv/Scripts/python.exe -m pip install --only-binary=lxml .
+   ./.venv/Scripts/python.exe -m pip install --only-binary=lxml ".\twbpatch-0.1.8-py3-none-any.whl"
    ```
 
-3. VS Codeの拡張機能メニューから **VSIXからのインストール** を選び、`tabsdk-0.1.4.vsix` を指定します。
-4. コマンドパレットの **tabsdk: Python実行ファイルを選択** で、上記の `.venv/Scripts/python.exe` を指定します。
+4. VS Codeの拡張機能メニューから **VSIXからのインストール** を選び、ダウンロードした `tabsdk-0.1.4.vsix` を指定します。
+5. コマンドパレットの **tabsdk: Python実行ファイルを選択** で、手順3で作成した `.venv/Scripts/python.exe` を指定します。更新時は編集中のYAMLを保存してVS Codeの **Developer: Reload Window** を実行します。
 
-Python側をwheel形式で受け取った場合は、手順2の本体インストールの代わりに
-`./.venv/Scripts/python.exe -m pip install --only-binary=lxml "受け取った場所/twbpatch-0.1.8-py3-none-any.whl"` を実行できます。
+この導入手順でNode.jsやnpmを利用する必要はありません。Node.jsは拡張を開発・ビルドする場合だけ使用します。
 
 VSIXにはPythonコード、Python本体、依存パッケージを含めません。
 拡張とPythonパッケージは別々に更新してください。
