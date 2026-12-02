@@ -63,16 +63,16 @@ class TwbWorkbook:
         self._context = WorkbookContext(self.tree)
 
     @classmethod
-    def open(cls, path: str) -> "TwbWorkbook":
-        return cls(open_workbook_file(path))
+    def open(cls, path: str, *, limits=None, extract_data: bool = True) -> "TwbWorkbook":
+        return cls(open_workbook_file(path, limits=limits, extract_data=extract_data))
 
     @classmethod
-    def _open_template(cls, path: str) -> "TwbWorkbook":
+    def _open_template(cls, path: str, *, limits=None) -> "TwbWorkbook":
         from .parser import open_template_workbook_file
         from zipfile import BadZipFile
 
         try:
-            return cls(open_template_workbook_file(path))
+            return cls(open_template_workbook_file(path, limits=limits))
         except (ET.XMLSyntaxError, BadZipFile) as error:
             raise ValueError(f'invalid template workbook: {path}') from error
 
@@ -105,7 +105,8 @@ class TwbWorkbook:
         return self._context.is_dirty
 
     def reload(self) -> "TwbWorkbook":
-        parsed = open_workbook_file(str(self._parsed.source_path))
+        parsed = open_workbook_file(str(self._parsed.source_path), limits=self._parsed.limits,
+                                    extract_data=self._parsed.extract_data)
         self._parsed = parsed
         self.tree = parsed.tree
         self._context.replace_tree(self.tree)
@@ -157,6 +158,8 @@ class TwbWorkbook:
         return self
 
     def save(self, path: str, *, validate: bool = True, overwrite: bool = False) -> None:
+        if self._parsed.is_twbx and self._parsed.extract_dir is None:
+            raise SaveError('データを展開せずに開いたTWBXは保存できません。extract_data=True で開き直してください。')
         if validate:
             errors = [m for m in self.validate() if m.severity == "error"]
             if errors:
@@ -178,7 +181,14 @@ class TwbWorkbook:
                 attachments=attachments,
             )
         else:
-            save_twb(self.tree, path, overwrite=overwrite, attachments=attachments)
+            package_directory = self._parsed.extract_dir if self._parsed.is_twbx else None
+            source_directory = (
+                Path(package_directory) / Path(self._parsed.twb_inner_path).parent
+                if package_directory and self._parsed.twb_inner_path
+                else Path(self._parsed.source_path).resolve().parent
+            )
+            save_twb(self.tree, path, overwrite=overwrite, attachments=attachments,
+                     source_directory=source_directory, package_directory=package_directory)
         self._context.mark_saved()
 
     def _add_image_assets(self, images: dict[str, bytes]) -> None:

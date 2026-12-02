@@ -10,8 +10,16 @@ Tableau の `.twb` / `.twbx` を読み込み、データソース・フィール
 2. ランチャーと設定画面を使う場合は、[GUI 利用ガイド](docs/user/gui/usage.md)を参照してください。
 3. Python のコードから使う場合は、[ライブラリ利用ガイド](docs/user/library/usage.md)と[公開 API](docs/user/library/api_reference.md)を参照してください。
 
-Python 3.10 以上が必要です。依存関係とインストール方法は
+Python 3.14.10 以上が必要です。依存関係とインストール方法は
 [利用ガイドの動作要件](docs/user/library/usage.md#動作要件)に記載しています。
+セットアップ・更新時は、インストール用のpipを `26.3` に指定します。
+XML処理には検証済みの `lxml==6.2.1` を指定し、Windowsでは公式wheelを使用します。
+入力の暫定上限は定義XML 100MiB・展開データ合計20GiBです。VS Codeでは50MiB・10GiB超で続行確認を出し、設定 `tabsdk.inputLimits` で変更できます。
+
+VS Code内で操作する場合は、[VSIX拡張の導入手順](vscode-extension/README.md)を参照してください。
+PythonパッケージはVSIXとは別にインストールします。
+ダッシュボードのエリア作成時の初期高さは、フィルタ60・KPI120・グラフ300・帳票420pxです。
+設定から生成するダッシュボード本体コンテナの外部・内部パディングはともに0です。
 
 ## 最小の利用例
 

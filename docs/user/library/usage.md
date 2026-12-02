@@ -30,14 +30,23 @@ wb.save("output.twb")
 
 ## 動作要件
 
-- Python 3.10 以上
-- `lxml` 5.0.0 以上
+- Python 3.14.10 以上
+- `lxml` 6.2.1（検証済みの版に固定）
 - `PyYAML` 6.0 以上
 - `pandas` 2.0 以上
 - `openpyxl` 3.1 以上
 
-リポジトリを使う場合は、ルートで `uv sync` を実行して依存関係を入れます。
-`uv` を使わない場合は `python -m pip install -e .` で開発用にインストールできます。
+初期導入は [Windows 初期セットアップ](../../setup/windows_setup.md)に従い、
+プロジェクトのルートで仮想環境を作成して pip でインストールします。
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade "pip==26.3"
+.\.venv\Scripts\python.exe -m pip install --only-binary=lxml .
+```
+
+依存パッケージもまとめて導入されます。開発時にソースの変更を反映したい場合は、
+最後のコマンドを `.\.venv\Scripts\python.exe -m pip install --only-binary=lxml -e .` に置き換えます。
 
 ## 基本的な使い方
 
@@ -68,7 +77,8 @@ sheet_detail = definitions["シート詳細"]  # pandas.DataFrame
 export_excel("sample.twbx", "sample_definition.xlsx")
 ```
 
-7 種類の定義を DataFrame で取得し、Excel には各定義を同名のシートとして新規出力します。既存の `.xlsx` は上書きしません。色やアクションの参照は Workbook に明示された情報のみ出力し、取得できない値は空欄です。
+8 種類の定義を DataFrame で取得し、Excel には各定義を同名のシートとして新規出力します。既存の `.xlsx` は上書きしません。色やアクションの参照は Workbook に明示された情報のみ出力し、取得できない値は空欄です。
+`データソース詳細_SQL` は `データソース名`、`カスタムSQL　行番号`、`カスタムSQL　行本文` の3列です。カスタム SQL を1行ずつ記録し、内部の空行・インデントを保持します。行番号はデータソースごとに1から始まり、複数 SQL は取得順に連番にします。SQL がなくても見出しは出力します。SQL の実行は行いません。
 `シート詳細` はフィールド配置ごとの `field.table_calculation` / `field.discrete` 列と、ペインの透過率を含みます。フィルター設定は `シート詳細_フィルタ` に1フィールド1行で出力します。`パラメータ` にはデータ型を記録し、選択値および範囲指定の最小・最大・間隔は `パラメータ値` にカンマ区切りで出力します。
 同じフィールドの `ペイン：色` はカテゴリ値や最小・中間・最大と色コードの対応をカンマ区切りで1行にまとめます。
 定義書の行はシートごとに規定の順序で並べます。`フィールド` には Tableau の階層（ドリルパス）を表す `階層` 列も出力します。
@@ -163,7 +173,7 @@ wb.save("output.twb", overwrite=True)
 出力は `outputs/` で、リポジトリの外を読み書きしません。
 
 ```bash
-uv run python examples/build_dashboard.py
+.\.venv\Scripts\python.exe examples/build_dashboard.py
 ```
 
 Windows では `scripts/tabsdk.bat` からも実行できます。メニューの 1 は設定 HTML の出力、

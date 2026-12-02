@@ -1,6 +1,6 @@
 """Tableau Workbook から定義書 Excel を作成する CLI。
 
-    uv run --no-sync python scripts/04_export_definitions.py workbook.twbx [output.xlsx]
+    .venv/Scripts/python.exe scripts/04_export_definitions.py workbook.twbx [output.xlsx]
 """
 
 from __future__ import annotations

@@ -1,65 +1,89 @@
 # Windowsでの初期設定
 
-GitHubからtabsdkをダウンロードし、`scripts/tabsdk.bat`を起動するまでの手順です。コマンドはPowerShellに**1行ずつ入力してEnterキーを押し、処理が終わってから次へ進んでください**。
+Python 3.14.10 以上と pip を使い、GitHub から tabsdk をダウンロードして
+`scripts/tabsdk.bat` を起動するまでの手順です。
+コマンドは PowerShell に **1行ずつ入力して Enter キーを押し、処理が終わってから次へ進んでください**。
 
-## 1. uvをインストールする
+## 1. Pythonを用意する
 
-PowerShellを開き、次の1行を実行します。この操作はどのフォルダーからでもできます。`winget`は使いません。
-
-```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-```
-
-これは[uv公式のWindows向けインストール方法](https://docs.astral.sh/uv/getting-started/installation/)です。完了したらPowerShellを開き直します。VS Codeのターミナルを使う場合は、VS Codeを完全に終了してから開き直してください。
-
-次のコマンドで、uvのバージョンが表示されることを確認します。
+[Python公式サイト](https://www.python.org/downloads/windows/)から Python 3.14.10 以上をインストールします。
+pip と venv を利用できる構成にしてください。すでに導入済みなら再インストールは不要です。
+PowerShell を開き直し、次のコマンドで `Python 3.14.10` 以上と表示されることを確認します。
 
 ```powershell
-uv --version
+python --version
 ```
 
 ## 2. tabsdkをダウンロードする
 
-[tabsdkのGitHubページ](https://github.com/tomohiro-ono-works/tabsdk)を開き、**Code → Download ZIP**を選びます。
+[tabsdkのGitHubページ](https://github.com/tomohiro-ono-works/tabsdk)を開き、**Code → Download ZIP** を選びます。
 
 ## 3. ZIPを展開する
 
-ダウンロードしたZIPを右クリックして**すべて展開**を選びます。展開後、`pyproject.toml`と`scripts`フォルダーが入っている`tabsdk-main`フォルダーを開きます。
+ダウンロードした ZIP を右クリックして **すべて展開** を選びます。
+展開後、`pyproject.toml` と `scripts` フォルダーが入っている `tabsdk-main` フォルダーを開きます。
 
 ## 4. PowerShellでtabsdkフォルダーへ移動する
 
-エクスプローラーで手順3の`tabsdk-main`フォルダーを開き、上部のアドレスバーに`powershell`と入力してEnterキーを押します。そのフォルダーを作業場所とするPowerShellが開きます。
-
-すでにPowerShellを開いている場合は、実際の展開先に合わせて次のように移動できます。
-
-```powershell
-cd "C:\展開した場所\tabsdk-main"
-```
-
-## 5. パッケージをインストールする
-
-`pyproject.toml`があるフォルダーで、次の1行を実行し、完了まで待ちます。
+エクスプローラーで手順3のフォルダーを開き、上部のアドレスバーに `powershell` と入力して Enter キーを押します。
+そのフォルダーを作業場所とする PowerShell が開きます。
+すでに PowerShell を開いている場合は、実際の展開先に合わせて移動します。
 
 ```powershell
-uv sync --no-dev --system-certs
+cd "C:/展開した場所/tabsdk-main"
 ```
 
-`--no-dev`は利用時に不要なテスト用パッケージを除外します。`--system-certs`はWindowsに登録された証明書を使ってパッケージをダウンロードします。
+## 5. 仮想環境を作成してインストールする
+
+`pyproject.toml` があるフォルダーで、次のコマンドを順に実行します。
+
+```powershell
+python -m venv .venv
+./.venv/Scripts/python.exe -m pip install --upgrade "pip==26.3"
+./.venv/Scripts/python.exe -m pip install --only-binary=lxml .
+```
+
+本体と必要な依存パッケージを `.venv` に導入します。
+インストール用のpipは、既知脆弱性の修正を含む検証対象版 **26.3** に固定します。
+pipは本体の実行時依存ではないため、`pyproject.toml` の `dependencies` には追加しません。
+XML処理のlxmlは **6.2.1** に固定し、Windows用wheelを使います。
+Windowsのlibxml2は修正をバックポートするため、表示版の2.11.9だけでは修正の有無を判断できません。
+仮想環境の有効化や PowerShell の実行ポリシー変更は不要です。
+インストール後、次のコマンドで依存関係と読み込みを確認します。
+
+```powershell
+./.venv/Scripts/python.exe -m pip check
+./.venv/Scripts/python.exe -c "import twbpatch; print('tabsdk ready')"
+```
 
 ## 6. 利用方法に合わせて進む
 
-GUI で使う場合は、次のコマンドでランチャーを起動し、[GUI 利用ガイド](../user/gui/usage.md)に進みます。
-Python のコードから使う場合は、手順 5 までで環境の準備は完了です。
-[ライブラリ利用ガイド](../user/library/usage.md)と[公開 API リファレンス](../user/library/api_reference.md)を参照してください。
-
-同じPowerShellで次の1行を実行します。`1`、`2`、`3`、`4`、`9`のメニューが表示されたら、使いたい番号を入力してEnterキーを押します。`9`は終了です。
+GUI で使う場合は、次のコマンドでランチャーを起動します。
+`1`、`2`、`3`、`4`、`9` のメニューが表示されたら、使いたい番号を入力して Enter キーを押します。`9` は終了です。
+エクスプローラーから `scripts/tabsdk.bat` をダブルクリックしても起動できます。
 
 ```powershell
-.\scripts\tabsdk.bat
+./scripts/tabsdk.bat
+```
+
+続きは [GUI 利用ガイド](../user/gui/usage.md)を参照してください。
+Python のコードから使う場合は `.venv/Scripts/python.exe` を使って実行します。
+[ライブラリ利用ガイド](../user/library/usage.md)と[公開 API リファレンス](../user/library/api_reference.md)を参照してください。
+
+## 更新するとき
+
+プロジェクトのファイルを更新した後、同じフォルダーで次のコマンドを実行します。
+`template/` や `scripts/` も使うため、展開したプロジェクトフォルダーは保持してください。
+
+```powershell
+./.venv/Scripts/python.exe -m pip install --upgrade "pip==26.3"
+./.venv/Scripts/python.exe -m pip install --upgrade --only-binary=lxml .
 ```
 
 ## うまくいかないとき
 
-- **`uv`が見つからない:** VS CodeやPowerShellを完全に終了して開き直します。公式インストーラーの通常の配置先は`C:\Users\<ユーザー名>\.local\bin\uv.exe`です。ファイルが存在するのに見つからない場合は、その`bin`フォルダーをWindowsのユーザー環境変数`Path`に追加します。
-- **`pyproject.toml`が見つからない:** 手順4で、`scripts`ではなく`pyproject.toml`が入っている`tabsdk-main`フォルダーへ移動します。
-- **`invalid peer certificate: UnknownIssuer`が出る:** 手順5で`--system-certs`を付けたことを確認します。それでも同じエラーが出る場合は、ネットワーク管理者に`https://pypi.org/`への接続で証明書を信頼できないことを伝えてください。
+- **`python` が見つからない、またはバージョンが古い:** Python 3.14.10 以上の実行ファイルを指定して仮想環境を作成します。Python を導入した直後なら PowerShell や VS Code を開き直します。
+- **`pyproject.toml` が見つからない:** `scripts` 内ではなく、`pyproject.toml` があるフォルダーへ移動します。
+- **`Python environment not found` が出る:** 手順5で `.venv` を作成してください。
+- **`No module named pip` が出る:** `./.venv/Scripts/python.exe -m ensurepip --upgrade` を実行してから、手順5のインストールをやり直します。
+- **証明書エラーが出る:** 組織のネットワーク管理者に PyPI への接続と証明書設定を確認してください。組織指定の証明書やパッケージ配布先がある場合は、その pip 設定を使います。

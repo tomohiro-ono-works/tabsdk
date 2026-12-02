@@ -5,7 +5,7 @@ apply_config() 1 回を呼ぶだけの薄いラッパー。仕様は docs/develo
 バッチファイルへの複数ファイルのドラッグ&ドロップで使う想定なので、引数の順序は
 問わず拡張子（.yaml/.yml と .twb/.twbx）で判別し、出力は既定で上書きする。
 
-    uv run --no-sync python "scripts/03_apply_dashboard.py" <config.yaml> <workbook.twb|twbx> [--output out.twb]
+    .venv/Scripts/python.exe "scripts/03_apply_dashboard.py" <config.yaml> <workbook.twb|twbx> [--output out.twb]
 """
 
 from __future__ import annotations

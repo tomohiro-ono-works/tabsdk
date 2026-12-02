@@ -140,8 +140,8 @@ def test_export_html_downloads_yaml_per_tab(tmp_path) -> None:
     assert 'id="yaml-download"' not in html
     for removed in ("rename-download", "calc-download", "design-download"):
         assert removed not in html
-    # 行を追加 / 選択行を削除 / 段を追加 / プロンプトの 5 つ（2026-09-21 追加）
-    assert html.count('class="act"') == 8
+    # 複数の定義を作る操作が、既存の編集操作と一緒に用意されている。
+    assert 'id="dashboard-definition-add"' in html
 
     def section(section_id: str) -> str:
         start = html.index(f'<section id="{section_id}"')

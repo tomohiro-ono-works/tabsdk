@@ -59,6 +59,8 @@ examples/Customer Support Case Demo #VOTD.twbx
 examples/Funnel Dashboard.twbx
 examples/Viz Extensions Gallery.twbx
 examples/sample_ec_config.html
+examples/*_definition.xlsx
+examples/twbpatch_waterfall_index.txt
 
 # Tableau の復旧ファイル
 ~*.twbr

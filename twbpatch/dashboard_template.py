@@ -40,7 +40,7 @@ def _resolve(root: Path, key: str) -> Path:
     return paths[0]
 
 
-def list_dashboard_templates(root: Path | None = None) -> list[TemplateCatalogEntry]:
+def list_dashboard_templates(root: Path | None = None, *, limits=None) -> list[TemplateCatalogEntry]:
     from .workbook import TwbWorkbook
 
     root = Path(root) if root is not None else DEFAULT_TEMPLATE_ROOT
@@ -51,20 +51,23 @@ def list_dashboard_templates(root: Path | None = None) -> list[TemplateCatalogEn
         if not folder.is_dir():
             continue
         try:
-            workbook = TwbWorkbook._open_template(str(_resolve(root, folder.name)))
+            workbook = TwbWorkbook._open_template(str(_resolve(root, folder.name)), limits=limits)
             dashboards = [{'id': dashboard.id, 'name': dashboard.name} for dashboard in workbook.get_dashboards()]
             if dashboards:
                 catalog.append({'key': folder.name, 'dashboards': dashboards})
-        except (OSError, ValueError):
+        except (OSError, ValueError) as error:
+            from .input_limits import InputConfirmationRequired
+            if isinstance(error, InputConfirmationRequired):
+                raise
             # Catalog discovery quietly omits malformed folders; apply reports input errors.
             continue
     return catalog
 
 
-def load_dashboard_template(root: Path | None, key: str, dashboard_id: str | None) -> LoadedDashboardTemplate:
+def load_dashboard_template(root: Path | None, key: str, dashboard_id: str | None, *, limits=None) -> LoadedDashboardTemplate:
     from .workbook import TwbWorkbook
 
-    workbook = TwbWorkbook._open_template(str(_resolve(root or DEFAULT_TEMPLATE_ROOT, key)))
+    workbook = TwbWorkbook._open_template(str(_resolve(root or DEFAULT_TEMPLATE_ROOT, key)), limits=limits)
     dashboards = workbook.get_dashboards()
     if dashboard_id is None or dashboard_id == '':
         if len(dashboards) != 1:

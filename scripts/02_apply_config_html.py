@@ -6,7 +6,7 @@
 
 引数の順序は問わず拡張子（.yaml/.yml と .twb/.twbx）で判別し、出力は既定で上書きする。
 
-    uv run --no-sync python "scripts/02_apply_config_html.py" <config.yaml> <workbook.twb|twbx> [--output out.html]
+    .venv/Scripts/python.exe "scripts/02_apply_config_html.py" <config.yaml> <workbook.twb|twbx> [--output out.html]
 """
 
 from __future__ import annotations

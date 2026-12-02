@@ -1,0 +1,129 @@
+{
+  "name": "tabsdk",
+  "displayName": "tabsdk",
+  "description": "Tableau Workbook settings in a VS Code Webview, using an external Python backend.",
+  "version": "0.1.4",
+  "publisher": "tomohiro-ono-works",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": false
+  },
+  "files": [
+    "out/*.js",
+    "README.md",
+    "package.json"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "tabsdk.open",
+        "title": "tabsdk: Workbookの設定画面を開く"
+      },
+      {
+        "command": "tabsdk.apply",
+        "title": "tabsdk: YAMLを反映して設定画面を開く"
+      },
+      {
+        "command": "tabsdk.build",
+        "title": "tabsdk: YAMLからダッシュボードTWBを作成"
+      },
+      {
+        "command": "tabsdk.excel",
+        "title": "tabsdk: Excel定義書を作成"
+      },
+      {
+        "command": "tabsdk.selectPython",
+        "title": "tabsdk: Python実行ファイルを選択"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "tabsdk.open",
+          "when": "resourceScheme == file && resourceExtname =~ /\\.(twb|twbx)$/",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "tabsdk",
+      "properties": {
+        "tabsdk.pythonPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "twbpatchを別途pip導入したPython 3.14.10以上の実行ファイルの絶対パス。"
+        },
+        "tabsdk.templateRoot": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "任意: 外部配布のdashboard_templateフォルダーの絶対パス。"
+        },
+        "tabsdk.inputLimits": {
+          "type": "object",
+          "scope": "machine",
+          "additionalProperties": false,
+          "default": {
+            "xmlWarningMiB": 50,
+            "xmlLimitMiB": 100,
+            "expandedWarningGiB": 10,
+            "expandedLimitGiB": 20
+          },
+          "description": "入力の暫定容量制限。警告値は停止値以下に指定します。XMLと、実際に展開するデータを別々に制限します。",
+          "properties": {
+            "xmlWarningMiB": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 50,
+              "description": "定義XMLの続行確認値（MiB）"
+            },
+            "xmlLimitMiB": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 100,
+              "description": "定義XMLの停止値（MiB）"
+            },
+            "expandedWarningGiB": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 10,
+              "description": "展開データ合計の続行確認値（GiB）"
+            },
+            "expandedLimitGiB": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 20,
+              "description": "展開データ合計の停止値（GiB）"
+            }
+          }
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "test": "npm run compile && node --test test/*.test.cjs",
+    "package": "npm run compile && vsce package --allow-missing-repository --skip-license --out dist/tabsdk-0.1.4.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.100.0",
+    "@vscode/vsce": "^3.0.0",
+    "typescript": "^5.8.0"
+  }
+}

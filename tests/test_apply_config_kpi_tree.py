@@ -74,14 +74,14 @@ def test_kpi_tree_draws_cards_and_places_them(tmp_path) -> None:
     dashboard = workbook.get_dashboards(name="KPIツリー")[0]
     # 上端揃えなのでエッジ（幅 60）も入る
     assert set(_card_zones(dashboard)) == {"売上", "エッジ|売上", "利益", "地域数"}
-    # 既定の余白は「狭い」: 台紙の外側 4 + 内側 8 の分だけダッシュボードが広がる
-    # （2026-09-21 に既定を wide から narrow へ変更）
-    assert (dashboard.width, dashboard.height) == (400 + 60 + 2 * 12, 300 + 2 * 12)
-    assert dashboard.get_containers()[0].style["padding"] == "8"
+    # 本体コンテナの外部・内部パディングは0。
+    assert (dashboard.width, dashboard.height) == (400 + 60, 300)
+    assert dashboard.get_containers()[0].style["margin"] == "0"
+    assert dashboard.get_containers()[0].style["padding"] == "0"
     zones = _card_zones(dashboard)
-    assert (zones["売上"].x, zones["売上"].y) == (12, 12)
-    assert (zones["利益"].x, zones["利益"].y) == (272, 12)
-    assert (zones["地域数"].x, zones["地域数"].y) == (272, 162)
+    assert (zones["売上"].x, zones["売上"].y) == (0, 0)
+    assert (zones["利益"].x, zones["利益"].y) == (260, 0)
+    assert (zones["地域数"].x, zones["地域数"].y) == (260, 150)
 
     # デザインルールの色の参照（@main_color）が実際の色コードになってカードに入る
     assert "#2f3b52" in ET.tostring(
@@ -115,8 +115,8 @@ def test_kpi_tree_follows_design_spacing(tmp_path) -> None:
     workbook.apply_config({"design": {"main_color": "#2f3b52", "spacing": "narrow"}, "kpi_tree": _kpi_tree()})
 
     dashboard = workbook.get_dashboards(name="KPIツリー")[0]
-    assert (dashboard.width, dashboard.height) == (400 + 60 + 2 * 12, 300 + 2 * 12)
-    assert dashboard.get_containers()[0].style["margin"] == "4"
+    assert (dashboard.width, dashboard.height) == (400 + 60, 300)
+    assert dashboard.get_containers()[0].style["margin"] == "0"
 
 
 def test_kpi_tree_draws_edges_with_the_bundled_hyper_when_aligned_to_top(tmp_path) -> None:

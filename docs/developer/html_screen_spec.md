@@ -6,6 +6,29 @@
 
 ## 目的
 
+### 複数定義への拡張（2026-12-02）
+
+ダッシュボードタブ内で通常ダッシュボードとKPIツリーの定義を複数作成できる。
+タブ直下の選択プルダウンで切り替え、新規作成時に種類を指定する。
+既存の2種類のエディターを再利用し、編集途中の内容も定義ごとに保持する。
+以下の旧タブ別の説明は旧形式の設計記録であり、現在はKPIツリーをダッシュボードタブ内に統合している。
+
+新規出力は共通の `design` / `datasources` と、順序付きの `dashboards` 配列。
+各要素は `type: dashboard` または `type: kpi_tree` と、旧定義の本文（`name`、`rows` または `root` など）を持つ。
+全定義を1つのYAMLから1つのWorkbookへ生成し、名前・シート名の重複と種類を事前検証する。
+画面再表示でも配列全体を復元する。旧 `dashboard` / `kpi_tree` は後方互換で受け付けるが、
+`dashboards` との同時指定はエラーにする。データソースだけを保存する操作は従来どおり。
+
+通常ダッシュボードには段作成のプリセットを用意する。「①KPIエリアを作る」は数値メジャーを一覧順に4つ選んで4カード、
+「②グラフエリアを作る」はメジャー2つを使う2つの棒グラフ、
+「③帳票エリアを作る」は日付以外のディメンション5つとメジャー1つを `items` に設定する帳票1つを新しい段へ追加する。
+対象はデータソースタブの選択中のデータソースで、非表示フィールドを除外する。
+棒グラフは日付型・日時型のディメンションを優先し、時系列は列配置・昇順、それ以外は先頭カテゴリを使う。
+必要数が不足する場合は段を追加せず案内する。追加後は既存のエディターで変更できる。
+「④フィルターエリアを作る」は文字列型ディメンションを一覧順に4つ選び、`kind: filter` のエリア4つを新しい段に追加する。
+プリセットで作る段の初期高さはフィルター60・KPI120・グラフ300・帳票420pxとする。復元したYAMLの高さは保持する。
+指標は不要で、文字列フィールドが4つ未満の場合は追加せず案内する。
+
 ダッシュボードを組む前に、データソースのフィールドを調べて Python コードへ手で書き写す作業を
 なくす。ワークブックの内容を画面に出し、**画面で設定して設定ファイルを吐かせる。**
 
@@ -898,7 +921,7 @@ kpi_tree:
 | `areas[].action` | `dashboard.create_action()` |
 | `design.font` | `set_default_font()`（`apply_config()` から適用済み） |
 | `design` の色 | `draw_*()` の色引数。`@main_color` を実際の色コードへ解決して渡す |
-| `design.spacing` | `build_report(content_style=, spacing_scale=)`。台紙は `wide` が `margin 8 / padding 16`、`narrow` が `margin 4 / padding 8`。`wide` のときはグラフごとのゾーンの余白も 1.5 倍（`spacing_scale=1.5`。0 は 0 のまま）。**`spacing` が無いときの受け手の既定も `narrow`**（2026-09-21 に画面と揃えた） |
+| `design.spacing` | `build_report(content_style=, spacing_scale=)`。本体コンテナは `wide`・`narrow` とも `margin 0 / padding 0`（Tableauの外部・内部パディングを0）。`wide` のときはグラフごとのゾーンの余白も 1.5 倍（`spacing_scale=1.5`。0 は 0 のまま）。**`spacing` が無いときの受け手の既定も `narrow`**（2026-09-21 に画面と揃えた） |
 | `design.filter_apply_button` | `build_report(filter_apply_button=)` |
 | `kpi_tree.name` / `align` | `build_kpi_tree(dashboard_name=, align=, edges=align == "top")`。.hyper は同梱のものを `save()` が .twb の隣へ置く |
 | `kpi_tree.datasource` + ノードの `sheet` / `params` | ノードごとに `draw_card()`（エリアと同じ `_draw_area()` を通す） |

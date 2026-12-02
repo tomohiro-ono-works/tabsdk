@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-import os
 import tempfile
 import zipfile
+import shutil
+from pathlib import Path
 from dataclasses import dataclass
 from lxml import etree as ET
 from .xml import parse_xml_text
-from .errors import NotFoundError
+from .input_limits import InputLimits, enforce_input, read_limited, copy_limited, zip_members
 
 
 @dataclass
@@ -16,15 +17,19 @@ class ParsedWorkbook:
     is_twbx: bool
     twb_inner_path: str | None = None
     extract_dir: str | None = None
+    limits: InputLimits | None = None
+    extract_data: bool = True
 
 
-def open_template_workbook_file(path: str) -> ParsedWorkbook:
+def open_template_workbook_file(path: str, *, limits=None) -> ParsedWorkbook:
     """Read only the workbook member, without extracting template packages."""
     from pathlib import PurePosixPath
+    limits = limits or InputLimits()
+    enforce_input(path, limits, extract_data=False)
 
     if path.lower().endswith('.twb'):
-        with open(path, encoding='utf-8') as source:
-            return ParsedWorkbook(_parse_template_xml(source.read()), path, False)
+        with open(path, 'rb') as source:
+            return ParsedWorkbook(_parse_template_xml(read_limited(source, limits.xml_max_bytes).decode('utf-8')), path, False, limits=limits)
     if not path.lower().endswith('.twbx'):
         raise ValueError('template must be TWB or TWBX')
     with zipfile.ZipFile(path) as package:
@@ -35,7 +40,8 @@ def open_template_workbook_file(path: str) -> ParsedWorkbook:
         member = workbooks[0]
         if PurePosixPath(member).is_absolute() or '\\' in member or ':' in member or '..' in member.split('/'):
             raise ValueError('invalid template workbook member path')
-        return ParsedWorkbook(_parse_template_xml(package.read(member).decode('utf-8')), path, True, member)
+        with package.open(member) as stream:
+            return ParsedWorkbook(_parse_template_xml(read_limited(stream, limits.xml_max_bytes).decode('utf-8')), path, True, member, limits=limits)
 
 
 def _parse_template_xml(text: str) -> ET._ElementTree:
@@ -46,25 +52,40 @@ def _parse_template_xml(text: str) -> ET._ElementTree:
     return root.getroottree()
 
 
-def open_workbook_file(path: str) -> ParsedWorkbook:
+def open_workbook_file(path: str, *, limits: InputLimits | None = None, extract_data: bool = True) -> ParsedWorkbook:
+    limits = limits or InputLimits()
+    enforce_input(path, limits, extract_data=extract_data)
     lower = path.lower()
     if lower.endswith(".twb"):
-        with open(path, "r", encoding="utf-8") as f:
-            return ParsedWorkbook(parse_xml_text(f.read()), path, False)
+        with open(path, "rb") as f:
+            return ParsedWorkbook(parse_xml_text(read_limited(f, limits.xml_max_bytes).decode('utf-8')), path, False,
+                                  limits=limits, extract_data=extract_data)
     if lower.endswith(".twbx"):
-        extract_dir = tempfile.mkdtemp(prefix="twbpatch_")
         with zipfile.ZipFile(path, "r") as zf:
-            zf.extractall(extract_dir)
-        twb_files: list[str] = []
-        for root, _, files in os.walk(extract_dir):
-            for file in files:
-                if file.lower().endswith(".twb"):
-                    twb_files.append(os.path.join(root, file))
-        if not twb_files:
-            raise NotFoundError(".twbx 内に .twb が見つかりません。")
-        twb_path = twb_files[0]
-        with open(twb_path, "r", encoding="utf-8") as f:
-            tree = parse_xml_text(f.read())
-        inner = os.path.relpath(twb_path, extract_dir)
-        return ParsedWorkbook(tree, path, True, inner, extract_dir)
+            members, workbook = zip_members(zf)
+            with zf.open(workbook) as stream:
+                tree = parse_xml_text(read_limited(stream, limits.xml_max_bytes).decode('utf-8'))
+            if not extract_data:
+                return ParsedWorkbook(tree, path, True, workbook.filename, limits=limits, extract_data=False)
+            total = sum(item.file_size for item in members)
+            if total > shutil.disk_usage(tempfile.gettempdir()).free:
+                raise ValueError('TWBX展開先の空き容量が不足しています')
+            extract_dir = tempfile.mkdtemp(prefix="twbpatch_")
+            try:
+                written = 0
+                for item in members:
+                    target = Path(extract_dir) / item.filename
+                    if item.is_dir():
+                        target.mkdir(parents=True, exist_ok=True)
+                        continue
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with zf.open(item) as stream, target.open('xb') as output:
+                        written += copy_limited(stream, output, limits.expanded_max_bytes - written)
+                return ParsedWorkbook(tree, path, True, workbook.filename, extract_dir, limits, True)
+            except BaseException:
+                cleanup = Path(extract_dir).resolve()
+                if cleanup.parent != Path(tempfile.gettempdir()).resolve() or not cleanup.name.startswith('twbpatch_'):
+                    raise RuntimeError('invalid extraction cleanup directory')
+                shutil.rmtree(cleanup)
+                raise
     raise ValueError("対応している拡張子は .twb / .twbx です。")

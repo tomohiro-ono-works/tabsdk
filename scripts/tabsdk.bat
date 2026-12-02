@@ -2,6 +2,12 @@
 setlocal enabledelayedexpansion
 cd /d "%~dp0.."
 
+if not exist "%~dp0..\.venv\Scripts\python.exe" (
+  echo Python environment not found. Follow docs/setup/windows_setup.md first.
+  pause
+  exit /b 1
+)
+
 echo tabsdk
 echo 1: twbファイルから設計ページを生成する
 echo 2: twbファイルと設計ページから設計ページを改修する
@@ -26,7 +32,7 @@ if "!TARGET!"=="" (
   goto :end
 )
 for %%F in ("!TARGET!") do set "OUTPUT=%%~dpnF_config.html"
-uv run --no-sync python scripts/01_export_html.py "!TARGET!"
+"%~dp0..\.venv\Scripts\python.exe" scripts/01_export_html.py "!TARGET!"
 if errorlevel 1 (
   echo 失敗しました。上のエラーを確認してください。
   pause
@@ -52,7 +58,7 @@ if "!TARGET!"=="" (
   goto :end
 )
 for %%F in ("!TARGET!") do set "OUTPUT=%%~dpnF_config.html"
-uv run --no-sync python scripts/02_apply_config_html.py "!CONFIG!" "!TARGET!"
+"%~dp0..\.venv\Scripts\python.exe" scripts/02_apply_config_html.py "!CONFIG!" "!TARGET!"
 if errorlevel 1 (
   echo 失敗しました。上のエラーを確認してください。
   pause
@@ -78,7 +84,7 @@ if "!TARGET!"=="" (
   goto :end
 )
 for %%F in ("!TARGET!") do set "OUTPUT=%%~dpnF_dashboard.twb"
-uv run --no-sync python scripts/03_apply_dashboard.py "!CONFIG!" "!TARGET!"
+"%~dp0..\.venv\Scripts\python.exe" scripts/03_apply_dashboard.py "!CONFIG!" "!TARGET!"
 if errorlevel 1 (
   echo 失敗しました。上のエラーを確認してください。
   pause

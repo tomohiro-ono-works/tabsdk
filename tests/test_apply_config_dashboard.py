@@ -38,6 +38,23 @@ def _workbook(tmp_path):
     return TwbWorkbook.open(str(path))
 
 
+@pytest.mark.parametrize("spacing", ["wide", "narrow"])
+@pytest.mark.parametrize("attribute", ["margin", "padding"])
+def test_generated_dashboard_content_container_has_no_padding(tmp_path, spacing, attribute):
+    workbook = _workbook(tmp_path)
+    config = _config()
+    config["design"]["spacing"] = spacing
+    workbook.apply_config(config)
+    output = tmp_path / "result.twb"
+    workbook.save(str(output))
+    reopened = TwbWorkbook.open(str(output))
+    padding = reopened.tree.xpath(
+        "//dashboard/zones//zone[@friendly-name=$name]/zone-style/format[@attr=$attribute]/@value",
+        name=config["dashboard"]["name"], attribute=attribute,
+    )
+    assert padding == ["0"]
+
+
 def _template(tmp_path):
     from test_dashboard_layout_template import _layout_workbook, _template_root
     return _template_root(tmp_path, _layout_workbook(tmp_path))
@@ -428,9 +445,9 @@ def test_row_distribute_evenly_decides_whether_the_area_width_applies(tmp_path) 
         ]
 
     # 均等割り: 600 と 300 は捨てられ、半分ずつになる（末尾に余りは出ない）
-    assert widths(True) == [776, 776]
+    assert widths(True) == [800, 800]
     # 幅を指定: px がそのまま通り、余りは末尾の空きゾーンが吸う
-    assert widths(False) == [600, 300, 652]
+    assert widths(False) == [600, 300, 700]
 
 
 def test_apply_config_rejects_a_non_boolean_distribute_evenly(tmp_path) -> None:

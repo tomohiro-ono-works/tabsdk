@@ -34,6 +34,9 @@ _COLUMNS = {
         "ダッシュボード", "アクション種別", "発火元シート", "発火元フィールド",
         "発火先シート", "発火先フィールド", "発火先パラメータ",
     ],
+    "データソース詳細_SQL": [
+        "データソース名", "カスタムSQL　行番号", "カスタムSQL　行本文",
+    ],
 }
 
 _MARK_NAMES = {
@@ -59,7 +62,25 @@ _SORT_COLUMNS = {
     "フィールド": ["データソース名", "フォルダ", "階層", "データ型", "フィールド名"],
     "パラメータ": ["パラメータ名"],
     "ダッシュボードアクション": ["ダッシュボード", "アクション種別"],
+    "データソース詳細_SQL": ["データソース名", "カスタムSQL　行番号"],
 }
+
+
+def _custom_sql_rows(datasource) -> list[dict[str, object]]:
+    rows: list[dict[str, object]] = []
+    pending = list(reversed(datasource.get_relations()))
+    while pending:
+        relation = pending.pop()
+        sql = relation.custom_sql
+        if sql:
+            for line in sql.splitlines():
+                rows.append({
+                    "データソース名": datasource.name,
+                    "カスタムSQL　行番号": len(rows) + 1,
+                    "カスタムSQL　行本文": line,
+                })
+        pending.extend(reversed(relation.get_children()))
+    return rows
 
 
 def _comma_join(values: list[str]) -> str | None:
@@ -233,7 +254,7 @@ def _parameter_values(parameter) -> str | None:
 
 
 def get_definitions(input_path: str) -> dict[str, pd.DataFrame]:
-    """`.twb` / `.twbx` を一度開き、7 定義を DataFrame 辞書で返す。"""
+    """`.twb` / `.twbx` を一度開き、8 定義を DataFrame 辞書で返す。"""
     workbook = TwbWorkbook.open(str(input_path))
     rows: dict[str, list[dict[str, object]]] = {name: [] for name in _COLUMNS}
     dashboards = workbook.get_dashboards()
@@ -256,6 +277,7 @@ def get_definitions(input_path: str) -> dict[str, pd.DataFrame]:
             rows["シート詳細_フィルタ"].extend(_filter_rows(dashboard, worksheet))
 
     for datasource in workbook.get_datasources():
+        rows["データソース詳細_SQL"].extend(_custom_sql_rows(datasource))
         hierarchies: dict[str, list[str]] = {}
         hierarchy_folders: dict[str, list[str]] = {}
         for path in datasource.get_drill_paths():

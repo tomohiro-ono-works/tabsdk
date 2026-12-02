@@ -4,7 +4,7 @@
 YAML の形は `docs/developer/html_screen_spec.md` の「出力する設定ファイル」を正とする。
 
 旧 API の `apply_field_config()` は最上位がデータソース名、こちらは最上位が
-`design` / `datasources` / `dashboard` / `kpi_tree` のセクション。形が違うので別メソッドにし、
+`design` / `datasources` / `dashboards`（旧 `dashboard` / `kpi_tree` も可）のセクション。形が違うので別メソッドにし、
 どちらの形かを見分ける処理を持たない。
 """
 
@@ -27,7 +27,7 @@ if TYPE_CHECKING:  # pragma: no cover - 型注釈のためだけの import
 _LOGGER = logging.getLogger(__name__)
 
 # 最上位に置ける節。ここに無いキーは読み飛ばす。
-_SECTIONS = ("design", "datasources", "dashboard", "kpi_tree")
+_SECTIONS = ("design", "datasources", "dashboard", "kpi_tree", "dashboards")
 
 # `draw_` 以外の名前で画面のグラフ種類として使うメソッド（2026-09-23、ウォーターフォール）。
 # `getattr(workbook, chart)` は任意のメソッド名を呼べてしまうので、プレフィックスだけで
@@ -111,8 +111,8 @@ _DEFAULT_SPACING = "narrow"
 
 #: 余白の指定を `build_report(content_style=)` へ写す。
 _SPACING = {
-    "wide": {"margin": 8, "padding": 16},
-    "narrow": {"margin": 4, "padding": 8},
+    "wide": {"margin": 0, "padding": 0},
+    "narrow": {"margin": 0, "padding": 0},
 }
 #: 余白「広い」のときは、グラフごとの余白も 1.5 倍にする（0 は 0 のまま）。
 _SPACING_SCALE = {"wide": 1.5, "narrow": 1.0}
@@ -899,6 +899,59 @@ def _draw_kpi_node(
     return KpiNode(workbook.get_worksheets(name=sheet)[0], children)
 
 
+def _dashboard_definitions(data: dict, workbook: TwbWorkbook) -> list[tuple[str, dict]]:
+    if "dashboards" not in data:
+        return [(kind, data[kind]) for kind in ("dashboard", "kpi_tree") if data.get(kind)]
+    if "dashboard" in data or "kpi_tree" in data:
+        raise ValueError("dashboards cannot be combined with dashboard or kpi_tree")
+    entries = data["dashboards"]
+    if not isinstance(entries, list):
+        raise TypeError("dashboards must be a list")
+    result = []
+    names = {item.name for item in workbook.get_dashboards()}
+    sheets = {item.name for item in workbook.get_worksheets()}
+    for entry in entries:
+        if not isinstance(entry, dict) or entry.get("type") not in ("dashboard", "kpi_tree"):
+            raise ValueError("each dashboard definition needs type dashboard or kpi_tree")
+        kind = entry["type"]
+        definition = {key: value for key, value in entry.items() if key != "type"}
+        name = str(definition.get("name") or "").strip()
+        if not name or name in names:
+            raise ValueError(f"dashboard name is empty or duplicated: {name}")
+        names.add(name)
+        if kind == "dashboard":
+            rows = definition.get("rows") or []
+            if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+                raise ValueError("dashboard rows must be a list of mappings")
+            holders = []
+            for row in rows:
+                areas = row.get("areas") or []
+                if not isinstance(areas, list) or any(not isinstance(area, dict) for area in areas):
+                    raise ValueError("dashboard areas must be a list of mappings")
+                holders.extend(area for area in areas if area.get("kind") != "filter")
+        else:
+            holders = []
+            pending = [definition.get("root")]
+            seen = set()
+            while pending:
+                node = pending.pop()
+                if not isinstance(node, dict) or id(node) in seen:
+                    raise ValueError("KPI tree needs distinct node mappings")
+                seen.add(id(node))
+                holders.append(node)
+                children = node.get("children") or []
+                if not isinstance(children, list):
+                    raise ValueError("KPI tree children must be a list")
+                pending.extend(children)
+        for holder in holders:
+            sheet = str(holder.get("sheet") or "").strip()
+            if not sheet or sheet in sheets:
+                raise ValueError(f"sheet name is empty or duplicated: {sheet}")
+            sheets.add(sheet)
+        result.append((kind, definition))
+    return result
+
+
 def apply_workbook_config(
     workbook: TwbWorkbook,
     config: str | Path | dict[str, Any],
@@ -912,8 +965,7 @@ def apply_workbook_config(
     if unknown:
         _skip("", unknown)
 
-    dashboard = data.get("dashboard")
-    kpi_tree = data.get("kpi_tree")
+    definitions = _dashboard_definitions(data, workbook)
     design = data.get("design")
     template = None
     if isinstance(design, dict) and design.get('dashboard_template'):
@@ -921,16 +973,17 @@ def apply_workbook_config(
 
         # Resolve all required inputs before font/datasource/dashboard changes.
         template = load_dashboard_template(template_root, design['dashboard_template'],
-                                           design.get('dashboard_template_dashboard'))
+                                           design.get('dashboard_template_dashboard'), limits=workbook._parsed.limits)
     if design is not None:
-        _apply_design(workbook, design, has_dashboard=bool(dashboard) or bool(kpi_tree))
+        _apply_design(workbook, design, has_dashboard=bool(definitions))
 
     datasources = data.get("datasources")
     if datasources:
         _apply_datasources(workbook, datasources, field_grouping=field_grouping)
 
-    if dashboard:
-        _apply_dashboard(workbook, dashboard, design if isinstance(design, dict) else {}, template)
-    if kpi_tree:
-        _apply_kpi_tree(workbook, kpi_tree, design if isinstance(design, dict) else {})
+    for kind, definition in definitions:
+        if kind == "dashboard":
+            _apply_dashboard(workbook, definition, design if isinstance(design, dict) else {}, template)
+        else:
+            _apply_kpi_tree(workbook, definition, design if isinstance(design, dict) else {})
     return workbook

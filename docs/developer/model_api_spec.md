@@ -1812,8 +1812,9 @@ export_excel("sample.twbx", "sample_definition.xlsx")
 
 - 入力は `.twb` / `.twbx`、出力は新規 `.xlsx`。既存ファイルは上書きしない。Excel 出力は `get_definitions()` を一度だけ呼ぶ。
 - Windows 用の `scripts/04定義書作成用.bat` は引数の Workbook を受け取り、省略時には既存のファイル選択ダイアログを使う。出力先は第2引数で指定し、省略時は入力と同じフォルダーの `<ワークブック名>_definition.xlsx` とする。`scripts/04_export_definitions.py` は `export_excel()` を呼ぶ薄い CLI とする。
-- 辞書キーと Excel シート名は `ダッシュボード一覧`、`シート一覧`、`シート詳細`、`シート詳細_フィルタ`、`フィールド`、`パラメータ`、`ダッシュボードアクション`。0 件でも規定の列を維持する。列の定義は `docs/developer/requirements.md` の「Tableau 定義書出力 API」に従う。
+- 辞書キーと Excel シート名は `ダッシュボード一覧`、`シート一覧`、`シート詳細`、`シート詳細_フィルタ`、`フィールド`、`パラメータ`、`ダッシュボードアクション`、`データソース詳細_SQL`。0 件でも規定の列を維持する。列の定義は `docs/developer/requirements.md` の「Tableau 定義書出力 API」に従う。
 - API 方式は接続型モデルの読み取り口を組み合わせる。XML やアクションの生の `links` / `params` を定義書 API で解釈しない。
+- `データソース詳細_SQL` は `get_relations()` と `get_children()` から全カスタム SQL を読み、本文を1行ずつ分割する。列は `データソース名`、`カスタムSQL　行番号`、`カスタムSQL　行本文`。行番号はデータソースごとの1始まりの数値で、複数 SQL は取得順に連番にする。内部の空行とインデントを維持し、データソース名→行番号の昇順で返す。SQL を実行しない。
 - `TwbField.original_name` は metadata-record の `remote-name` を返す。計算フィールドや記録のない元列名は `None`。
 - `TwbDrillPath.folder` は階層を含む `TwbFolder` を返し、フォルダに属さなければ `None` を返す。`フィールド` 定義には `階層` 列を設け、ドリルパスの所属とそのフォルダを記録する。
 - DataFrame と Excel は `シート一覧`: ダッシュボード名→シート名、`シート詳細`: ダッシュボード名→シート名→フィールド→キー、`シート詳細_フィルタ`: ダッシュボード名→シート名→フィールド、`フィールド`: データソース名→フォルダ→階層→データ型→フィールド名、`パラメータ`: パラメータ名、`ダッシュボードアクション`: ダッシュボード→アクション種別の昇順で返す。空欄は末尾に置く。
@@ -1897,3 +1898,9 @@ KPI ツリーは独立した生成経路を維持する。
 画像はテンプレートフォルダ内の相対参照、TWBX では内部 TWB と必要画像だけを選択的に読む。
 ハッシュ名と画像バイトをメモリ保持し、`save()` 時に TWB の隣または TWBX の内部 TWB の隣へ保存する。
 再保存に画像を利用でき、`reload()` は未保存画像を破棄する。既存の保存・上書き契約と TWBX 保存条件は維持する。
+
+## 入力資源の上限（2026-12-02）
+
+`TwbWorkbook.open(path, *, limits=None, extract_data=True)` は `twbpatch.input_limits.InputLimits` を受け取る。既定はXML警告50MiB／上限100MiB、展開警告10GiB／上限20GiB。直接APIでは上限を検査し、`require_confirmation=True` のとき警告域で `InputConfirmationRequired` を送出する。VSIXはこれをnative確認に変換する。
+`extract_data=False` はTWBXのXMLのみを読む。`reload()` もこの方針を保持し、このモードのTWBXは保存できない。ExcelはXMLだけを内部TWBにして既存の生成・定義書処理を行う。
+ZIPの事前容量と実展開バイト数の両方を検査し、展開途中の失敗では作成した展開フォルダーを削除する。通常XMLもDTDを拒否し、実体展開・ネットワーク参照を無効化する。

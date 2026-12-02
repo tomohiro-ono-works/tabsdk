@@ -4,8 +4,10 @@ from lxml import etree as ET
 
 
 def parse_xml_text(xml_text: str) -> ET._ElementTree:
-    parser = ET.XMLParser(remove_blank_text=True)
+    parser = ET.XMLParser(remove_blank_text=True, resolve_entities=False, no_network=True)
     root = ET.fromstring(xml_text.encode("utf-8"), parser=parser)
+    if root.getroottree().docinfo.doctype:
+        raise ValueError('DTD is not supported in Workbook XML')
     return root.getroottree()
 
 

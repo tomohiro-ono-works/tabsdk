@@ -2,6 +2,12 @@
 setlocal enabledelayedexpansion
 cd /d "%~dp0.."
 
+if not exist "%~dp0..\.venv\Scripts\python.exe" (
+  echo Python environment not found. Follow docs/setup/windows_setup.md first.
+  pause
+  exit /b 1
+)
+
 set "CONFIG=%~1"
 set "TARGET=%~2"
 
@@ -15,7 +21,7 @@ if "%CONFIG%"=="" if "%TARGET%"=="" (
 if "!CONFIG!"=="" goto :missing
 if "!TARGET!"=="" goto :missing
 
-uv run --no-sync python scripts\03_apply_dashboard.py "!CONFIG!" "!TARGET!"
+"%~dp0..\.venv\Scripts\python.exe" scripts\03_apply_dashboard.py "!CONFIG!" "!TARGET!"
 goto :end
 
 :cancelled

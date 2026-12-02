@@ -956,8 +956,8 @@ struct={
 | 関数 | 引数 | 説明 |
 |---|---|---|
 | `write_dicts_csv` | `rows: list[dict], path: str \| Path, *, fieldnames=None, encoding="utf-8-sig"` | 辞書のリストを CSV へ書き出す。既定は Excel 互換の BOM 付き UTF-8 |
-| `get_definitions` | `input_path: str` | `.twb` / `.twbx` の 7 定義を `dict[str, pandas.DataFrame]` で返す |
-| `export_excel` | `input_path: str, output_path: str` | 7 定義を新規 `.xlsx` に出力。既存ファイルは拒否 |
+| `get_definitions` | `input_path: str` | `.twb` / `.twbx` の 8 定義を `dict[str, pandas.DataFrame]` で返す。`データソース詳細_SQL` はカスタム SQL の行別一覧 |
+| `export_excel` | `input_path: str, output_path: str` | 8 定義を新規 `.xlsx` に出力。既存ファイルは拒否 |
 
 ---
 

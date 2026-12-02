@@ -1111,9 +1111,18 @@ function enableGrid(table, options) {
 }
 
 function download(name, text) {
+  if (typeof window.__tabsdkSave === "function") {
+    window.__tabsdkSave(name, text);
+    return;
+  }
   const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
   const a = el("a", { href: URL.createObjectURL(blob), download: name });
   document.body.appendChild(a); a.click(); a.remove();
+}
+
+async function confirmAction(message) {
+  return typeof window.__tabsdkConfirm === "function"
+    ? window.__tabsdkConfirm(message) : window.confirm(message);
 }
 
 function yamlKey(value) {
@@ -1658,14 +1667,14 @@ document.getElementById("calc-add").addEventListener("click", () => {
   table.grid.commit();
 });
 
-document.getElementById("calc-delete").addEventListener("click", () => {
+document.getElementById("calc-delete").addEventListener("click", async () => {
   const table = document.getElementById("calc-table");
   const range = table.grid.selectedRowRange();
   if (!range) { alert("削除する行を選んでください。"); return; }
   const rows = Array.from(table.tBodies[0].rows).slice(range.top, range.bottom + 1);
   if (!rows.length) return;
   const named = rows.filter(row => row.cells[0].textContent.trim()).length;
-  if (named && !confirm(rows.length + " 行を削除します。よろしいですか。")) return;
+  if (named && !await confirmAction(rows.length + " 行を削除します。よろしいですか。")) return;
   rows.forEach(row => row.remove());
   table.grid.clearSelection();
   activeGrid = table;
@@ -2176,12 +2185,19 @@ function configSheetNames() {
     (node.children || []).forEach(walk);
   };
   walk((CONFIG.kpi_tree || {}).root);
+  (CONFIG.dashboards || []).forEach(definition => {
+    (definition.rows || []).forEach(row => (row.areas || []).forEach(area => {
+      if (area.sheet) CONFIG_SHEET_NAMES.add(area.sheet);
+    }));
+    walk(definition.root);
+  });
   return CONFIG_SHEET_NAMES;
 }
 function usedSheetNames(except) {
   const used = existingSheetNames();
   dashboardSheetNames(except).forEach(name => used.add(name));
   kpiTreeSheetNames(except).forEach(name => used.add(name));
+  if (window.__tabsdkOtherSheetNames) window.__tabsdkOtherSheetNames().forEach(name => used.add(name));
   return used;
 }
 
@@ -2215,7 +2231,8 @@ function duplicateSheetErrors(names, others, otherLabel) {
 function duplicateDashboardErrors(name, label, otherName, otherLabel) {
   if (!name) return [label + ": ダッシュボード名が空"];
   // 読み込んだ設定 YAML が作るダッシュボードは、シート名と同じ理由で除く
-  const mine = new Set([(CONFIG.dashboard || {}).name, (CONFIG.kpi_tree || {}).name]
+  const mine = new Set([(CONFIG.dashboard || {}).name, (CONFIG.kpi_tree || {}).name,
+    ...(CONFIG.dashboards || []).map(definition => definition.name)]
     .filter(Boolean));
   if (!mine.has(name) && (DATA.dashboards || []).some(db => db.name === name)) {
     return [label + ": ダッシュボード名「" + name + "」は .twb に既にある"];
@@ -2751,9 +2768,9 @@ function renderRow(row, index) {
   const addArea = el("button", { class: "act", text: "エリアを追加" });
   up.addEventListener("click", () => moveRow(row, -1));
   down.addEventListener("click", () => moveRow(row, 1));
-  remove.addEventListener("click", () => {
+  remove.addEventListener("click", async () => {
     if (row.areas.some(a => a.sheet || a.filterField)
-        && !confirm("この段を削除します。よろしいですか。")) return;
+        && !await confirmAction("この段を削除します。よろしいですか。")) return;
     DASH.rows = DASH.rows.filter(r => r !== row);
     renderRows();
   });
@@ -2833,6 +2850,65 @@ document.getElementById("row-add").addEventListener("click", () => {
   DASH.rows.push(newRow());
   renderRows();
 });
+
+function addPresetRow(kind) {
+  const datasource = Number(dsSelect.value) || 0;
+  const fields = ((DATA.datasources[datasource] || {}).fields || []).filter(field => !field.hidden);
+  const measures = fields.filter(field => field.role === "measure"
+    && ["integer", "real"].includes(field.datatype));
+  const dimensions = fields.filter(field => field.role === "dimension");
+  const dates = dimensions.filter(field => ["date", "datetime"].includes(field.datatype));
+  const categories = dimensions.filter(field => !["date", "datetime"].includes(field.datatype));
+  const strings = dimensions.filter(field => field.datatype === "string");
+  const needed = kind === "filter" ? 0 : kind === "kpi" ? 4 : kind === "graph" ? 2 : 1;
+  if (measures.length < needed) {
+    alert("選択中のデータソースには指標が " + measures.length + " 個あります。" + needed + " 個以上必要です。");
+    return;
+  }
+  if (kind === "graph" && !dates.length && !categories.length) {
+    alert("棒グラフに使う日付またはカテゴリのフィールドがありません。");
+    return;
+  }
+  if (kind === "report" && categories.length < 5) {
+    alert("帳票にはカテゴリのフィールドが5個以上必要です（現在 " + categories.length + " 個）。");
+    return;
+  }
+  if (kind === "filter" && strings.length < 4) {
+    alert("フィルターには文字列フィールドが4個以上必要です（現在 " + strings.length + " 個）。");
+    return;
+  }
+  const row = newRow();
+  row.height = {filter: "60", kpi: "120", graph: "300", report: "420"}[kind];
+  row.areas = [];
+  DASH.rows.push(row);
+  const count = kind === "kpi" || kind === "filter" ? 4 : kind === "graph" ? 2 : 1;
+  for (let index = 0; index < count; index += 1) {
+    const area = newArea();
+    area.datasource = datasource;
+    if (kind === "kpi") {
+      area.chart = "draw_card";
+      area.params = {main_metric: measures[index].name};
+    } else if (kind === "graph") {
+      area.chart = "draw_bar";
+      area.params = {item: (dates[0] || categories[0]).name, metric: measures[index].name};
+      if (dates.length) Object.assign(area.params, {item_shelf: "columns", descending: false});
+    } else if (kind === "filter") {
+      area.kind = "filter";
+      area.filterField = strings[index].name;
+      area.filterRole = "dimension";
+      area.params = {};
+    } else {
+      area.chart = "draw_sheet";
+      area.params = {items: [...categories.slice(0, 5).map(field => field.name), measures[0].name]};
+    }
+    row.areas.push(area);
+    if (area.kind === "worksheet") area.sheet = generateSheetName(area);
+  }
+  renderRows();
+}
+["kpi", "graph", "report", "filter"].forEach(kind => {
+  document.getElementById("row-preset-" + kind).addEventListener("click", () => addPresetRow(kind));
+});
 /* ---- 設定 YAML から画面を戻す（2026-09-21） ----
    デザインルール・ダッシュボード・KPI ツリーは .twb に残らないので、
    YAML を読み込んで作った画面ではここで入力欄へ戻す。 */
@@ -2902,6 +2978,7 @@ function restoreArea(source) {
     area.params = Object.assign({}, source.params || {});
   }
   const action = source.action;
+  if (source.info) area.info = Object.assign({enabled: true}, source.info);
   if (action) {
     area.action = {
       enabled: true,
@@ -3326,7 +3403,14 @@ _BODY = """
       <p class="note">上から順に段が並ぶ。段の中のエリアは左から右へ横に並ぶ。
         エリアはグラフかフィルターのどちらか。</p>
       <div id="rows-root"></div>
-      <p><button class="act" id="row-add">段を追加</button></p>
+      <p class="toolbar">
+        <button class="act" id="row-add">段を追加</button>
+        <button class="act" id="row-preset-kpi">①KPIエリアを作る</button>
+        <button class="act" id="row-preset-graph">②グラフエリアを作る</button>
+        <button class="act" id="row-preset-report">③帳票エリアを作る</button>
+        <button class="act" id="row-preset-filter">④フィルターエリアを作る</button>
+      </p>
+      <p class="note">データソースタブで選択中のデータソースから、指標・区分を仮設定します。</p>
     </div>
   </div>
 
@@ -3830,11 +3914,14 @@ _SCREEN_CONFIG_SECTIONS = ("design", "dashboard", "kpi_tree")
 def _screen_config(config: dict[str, Any] | None) -> dict[str, Any]:
     if not isinstance(config, dict):
         return {}
-    return {
+    result = {
         key: config[key]
         for key in _SCREEN_CONFIG_SECTIONS
         if isinstance(config.get(key), dict)
     }
+    if isinstance(config.get("dashboards"), list):
+        result["dashboards"] = config["dashboards"]
+    return result
 
 
 def render_workbook_html(
@@ -3846,6 +3933,7 @@ def render_workbook_html(
     template_catalog: list[dict[str, Any]] | None = None,
 ) -> str:
     from .html_kpi_tree import KPI_TREE_NAV, KPI_TREE_SCRIPT, KPI_TREE_SECTION, KPI_TREE_STYLE
+    from .html_dashboard_definitions import DEFINITIONS_BODY, DEFINITIONS_SCRIPT, DEFINITIONS_STYLE
 
     data = _without_object_fields(data)
     body = _fill_slots(_BODY, {
@@ -3858,6 +3946,7 @@ def render_workbook_html(
         "__WS_COUNT__": str(len(data.get("worksheets", []))),
         "__DB_COUNT__": str(len(data.get("dashboards", []))),
     })
+    body = body.replace('<section id="tab-dashboard">', '<section id="tab-dashboard">' + DEFINITIONS_BODY, 1)
     script = _fill_slots(_SCRIPT, {
         "__FIELD_PROMPT__": _embed_json(_FIELD_PROMPT),
         "__CALC_PROMPT__": _embed_json(_CALC_PROMPT),
@@ -3867,9 +3956,9 @@ def render_workbook_html(
         )),
     })
     return _fill_slots(_TEMPLATE, {
-        "__STYLE__": _STYLE + KPI_TREE_STYLE,
+        "__STYLE__": _STYLE + KPI_TREE_STYLE + DEFINITIONS_STYLE,
         "__BODY__": body,
-        "__SCRIPT__": script + KPI_TREE_SCRIPT,
+        "__SCRIPT__": script + KPI_TREE_SCRIPT + DEFINITIONS_SCRIPT,
         "__DATA__": _embed_json(data),
         "__DRAW_SPECS__": _embed_json(_draw_specs()),
         # 設定 YAML のうち、.twb に残らない節だけを画面へ戻す（2026-09-21）

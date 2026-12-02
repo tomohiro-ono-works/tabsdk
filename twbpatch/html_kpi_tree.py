@@ -205,8 +205,8 @@ function kpiNodeCard(node, number) {
   }
   const remove = el("button", { class: "mini danger", text: "×",
     title: isRoot ? "ツリーを削除" : "このノードと配下を削除" });
-  remove.addEventListener("click", () => {
-    if (node.children.length && !confirm("配下のノードもまとめて削除します。よいですか")) return;
+  remove.addEventListener("click", async () => {
+    if (node.children.length && !await confirmAction("配下のノードもまとめて削除します。よいですか")) return;
     if (isRoot) {
       KT.root = null;
     } else {
@@ -407,10 +407,10 @@ document.getElementById("yaml-download-kpi-tree").addEventListener("click", () =
     + designYaml() + "\n" + datasourcesYaml() + "\n" + kpiTreeYaml());
 });
 
-ktDatasourceSelect.addEventListener("change", () => {
+ktDatasourceSelect.addEventListener("change", async () => {
   const nodes = kpiNodes(KT.root, []);
   const chosen = nodes.some(node => Object.keys(node.params).length);
-  if (chosen && !confirm("データソースを変えると、全ノードの項目の選択を消します。よいですか")) {
+  if (chosen && !await confirmAction("データソースを変えると、全ノードの項目の選択を消します。よいですか")) {
     ktDatasourceSelect.value = String(nodes[0].datasource);
     return;
   }
@@ -444,6 +444,7 @@ function restoreKpiNode(source) {
   const node = newKpiNode();
   node.sheet = source.sheet || "";
   node.params = Object.assign({}, source.params || {});
+  if (source.info) node.info = Object.assign({enabled: true}, source.info);
   node.children = (source.children || []).map(restoreKpiNode);
   return node;
 }
